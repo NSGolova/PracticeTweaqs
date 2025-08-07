@@ -3,14 +3,12 @@
 
 #include "config-utils/shared/config-utils.hpp"
 
-#include "GlobalNamespace/NoteController.hpp"
-#include "GlobalNamespace/GameNoteController.hpp"
-#include "GlobalNamespace/BurstSliderGameNoteController.hpp"
-#include "GlobalNamespace/BombNoteController.hpp"
-#include "GlobalNamespace/BoxCuttableBySaber.hpp"
-#include "GlobalNamespace/CuttableBySaber.hpp"
+#include "GlobalNamespace/PracticeViewController.hpp"
 
 #include "HMUI/Touchable.hpp"
+#include "HMUI/PercentSlider.hpp"
+#include "HMUI/RangeValuesTextSlider.hpp"
+#include "HMUI/TextSlider.hpp"
 
 #include "beatsaber-hook/shared/config/rapidjson-utils.hpp"
 #include "beatsaber-hook/shared/rapidjson/include/rapidjson/filereadstream.h"
@@ -23,6 +21,9 @@
 
 using namespace GlobalNamespace;
 using namespace UnityEngine;
+using namespace HMUI;
+
+#include <algorithm>
 
 // Called at the early stages of game loading
 MOD_EXPORT void setup(CModInfo *info) noexcept
@@ -31,9 +32,9 @@ MOD_EXPORT void setup(CModInfo *info) noexcept
 
     getModConfig().Init(modInfo);
 
-    Paper::Logger::RegisterFileContextId(SQLogger.tag);
+    Paper::Logger::RegisterFileContextId(PTLogger.tag);
 
-    SQLogger.info("Completed setup!");
+    PTLogger.info("Completed setup!");
 }
 
 UnityEngine::Transform *GetSubcontainer(UnityEngine::UI::VerticalLayoutGroup *vertical)
@@ -56,45 +57,51 @@ void GameplaySettings(GameObject *gameObject, bool firstActivation)
     }
 }
 
-void scaleCollider(CuttableBySaber *cuttable, float value)
+static void AddIncDecButtonsToSlider(RangeValuesTextSlider *slider, bool isTimeSlider)
 {
-    auto transform = cuttable->get_transform();
+    if (!slider)
+        return;
 
-    auto localScale = transform->get_localScale();
-    localScale.x *= value;
-    localScale.y *= value;
-    localScale.z *= value;
+    auto parent = slider->get_transform();
+    if (!parent)
+        return;
 
-    transform->set_localScale(localScale);
+    auto createStepAdjust = [slider, isTimeSlider](bool increment)
+    {
+        float step = slider->numberOfSteps > 0 ? 1.0f / static_cast<float>(slider->numberOfSteps)
+                                               : 1.0f / static_cast<float>(slider->maxValue);
+        float current = slider->get_normalizedValue();
+        float next = increment ? current + step : current - step;
+        next = std::clamp(next, 0.0f, 1.0f);
+        slider->set_normalizedValue(next);
+    };
+
+    auto decBtn = BSML::Lite::CreateUIButton(parent, "◀", {-6, -5}, {10, 10}, [createStepAdjust]()
+                                             { createStepAdjust(false); });
+    auto incBtn = BSML::Lite::CreateUIButton(parent, "▶", {116, -5}, {10, 10}, [createStepAdjust]()
+                                             { createStepAdjust(true); });
+
+    if (decBtn && incBtn)
+    {
+        // Try to place the dec button before and inc button after for sensible layout
+        decBtn->get_transform()->SetAsFirstSibling();
+        incBtn->get_transform()->SetAsLastSibling();
+    }
 }
 
-MAKE_HOOK_MATCH(NoteControllerInit, &NoteController::Init, void, NoteController *self, NoteData *noteData, float worldRotation, Vector3 moveStartPos, Vector3 moveEndPos, Vector3 jumpEndPos, float moveDuration, float jumpDuration, float jumpGravity, float endRotation, float uniformScale, bool rotatesTowardsPlayer, bool useRandomRotation)
+MAKE_HOOK_MATCH(PracticeViewControllerDidActivate, &PracticeViewController::DidActivate, void, PracticeViewController *self, bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling)
 {
-    float qubeSize = getModConfig().QubeSize.GetValue();
-    NoteControllerInit(self, noteData, worldRotation, moveStartPos, moveEndPos, jumpEndPos, moveDuration, jumpDuration, jumpGravity, endRotation, uniformScale * qubeSize, rotatesTowardsPlayer, useRandomRotation);
+    PracticeViewControllerDidActivate(self, firstActivation, addedToHierarchy, screenSystemEnabling);
 
-    float colliderScaleBack = (1.0 / qubeSize);
+    self->_speedSlider->numberOfSteps = 599;
 
-    auto gameNote = il2cpp_utils::try_cast<GameNoteController>(self);
-    if (gameNote != std::nullopt)
+    self->_speedSlider->minValue = 0.01f;
+    self->_speedSlider->maxValue = 3.0f;
+
+    if (firstActivation)
     {
-        auto bigCuttable = gameNote.value()->_bigCuttableBySaberList;
-        for (size_t i = 0; i < bigCuttable.size(); i++)
-        {
-            scaleCollider(bigCuttable[i], colliderScaleBack);
-        }
-
-        auto smallCuttable = gameNote.value()->_smallCuttableBySaberList;
-        for (size_t i = 0; i < smallCuttable.size(); i++)
-        {
-            scaleCollider(smallCuttable[i], colliderScaleBack);
-        }
-    }
-
-    auto bombNote = il2cpp_utils::try_cast<BombNoteController>(self);
-    if (bombNote != std::nullopt)
-    {
-        scaleCollider(bombNote.value()->_cuttableBySaber, colliderScaleBack);
+        AddIncDecButtonsToSlider(self->_speedSlider, false);
+        AddIncDecButtonsToSlider(self->_songStartSlider, true);
     }
 }
 
@@ -102,25 +109,8 @@ MAKE_HOOK_MATCH(NoteControllerInit, &NoteController::Init, void, NoteController 
 MOD_EXPORT "C" void late_load()
 {
     il2cpp_functions::Init();
+    BSML::Init();
+    // BSML::Register::RegisterGameplaySetupTab("Small qubes", GameplaySettings);
 
-    bool shouldStart = true;
-    for (auto &modInfo : modloader::get_all())
-    {
-        if (auto loadedMod = std::get_if<modloader::ModData>(&modInfo))
-        {
-            if (loadedMod->info.id == "qosmetics-notes" || loadedMod->info.id == "QosmeticsCyoobs" || loadedMod->info.id == "Qosmetics-Notes")
-            {
-                shouldStart = false;
-                break;
-            }
-        }
-    }
-
-    if (shouldStart)
-    {
-        BSML::Init();
-        BSML::Register::RegisterGameplaySetupTab("Small qubes", GameplaySettings);
-
-        INSTALL_HOOK(SQLogger, NoteControllerInit);
-    }
+    INSTALL_HOOK(PTLogger, PracticeViewControllerDidActivate);
 }

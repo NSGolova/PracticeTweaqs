@@ -1,5 +1,5 @@
 Param(
-    [String] $qmodname = "SmallQubes",
+    [String] $qmodname = "PracticeTweaqs",
 
     [Parameter(Mandatory = $false)]
     [Switch] $clean,

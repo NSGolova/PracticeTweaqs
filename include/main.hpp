@@ -15,4 +15,4 @@
 
 inline modloader::ModInfo modInfo = {MOD_ID, VERSION, 0};
 
-constexpr auto SQLogger = Paper::ConstLoggerContext("SmallQubes");
+constexpr auto PTLogger = Paper::ConstLoggerContext("PracticeTweaqs");

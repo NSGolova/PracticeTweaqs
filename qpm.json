@@ -2,12 +2,12 @@
   "sharedDir": "shared",
   "dependenciesDir": "extern",
   "info": {
-    "name": "SmallQubes",
-    "id": "SmallQubes",
-    "version": "0.3.4",
+    "name": "PracticeTweaqs",
+    "id": "PracticeTweaqs",
+    "version": "0.1.0",
     "url": null,
     "additionalData": {
-      "overrideSoName": "libsq.so"
+      "overrideSoName": "libpracticetweaqs.so"
     }
   },
   "workspace": {
@@ -40,7 +40,7 @@
     "ndk": "^27.2.12479018",
     "qmodIncludeDirs": [],
     "qmodIncludeFiles": [],
-    "qmodOutput": "./SmallQubes.qmod"
+    "qmodOutput": "./PracticeTweaqs.qmod"
   },
   "dependencies": [
     {
