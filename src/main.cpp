@@ -57,7 +57,7 @@ void GameplaySettings(GameObject *gameObject, bool firstActivation)
     }
 }
 
-static void AddIncDecButtonsToSlider(RangeValuesTextSlider *slider, bool isTimeSlider)
+static void AddIncDecButtonsToSlider(RangeValuesTextSlider *slider)
 {
     if (!slider)
         return;
@@ -66,14 +66,14 @@ static void AddIncDecButtonsToSlider(RangeValuesTextSlider *slider, bool isTimeS
     if (!parent)
         return;
 
-    auto createStepAdjust = [slider, isTimeSlider](bool increment)
+    auto createStepAdjust = [slider](bool increment)
     {
         float step = slider->numberOfSteps > 0 ? 1.0f / static_cast<float>(slider->numberOfSteps)
                                                : 1.0f / static_cast<float>(slider->maxValue);
         float current = slider->get_normalizedValue();
         float next = increment ? current + step : current - step;
         next = std::clamp(next, 0.0f, 1.0f);
-        slider->set_normalizedValue(next);
+        slider->SetNormalizedValue(next);
     };
 
     auto decBtn = BSML::Lite::CreateUIButton(parent, "◀", {-6, -5}, {10, 10}, [createStepAdjust]()
@@ -100,8 +100,8 @@ MAKE_HOOK_MATCH(PracticeViewControllerDidActivate, &PracticeViewController::DidA
 
     if (firstActivation)
     {
-        AddIncDecButtonsToSlider(self->_speedSlider, false);
-        AddIncDecButtonsToSlider(self->_songStartSlider, true);
+        AddIncDecButtonsToSlider(self->_speedSlider);
+        AddIncDecButtonsToSlider(self->_songStartSlider);
     }
 }
 
