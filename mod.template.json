@@ -6,8 +6,9 @@
   "author": "NSGolova",
   "description": "Various improvements to the practice gamemode",
   "packageId": "com.beatgames.beatsaber",
-  "packageVersion": "1.37.0_9064817954",
+  "packageVersion": "1.40.8_7379",
   "coverImage": "cover.png",
   "modFiles": [],
+  "lateModFiles": ["${binary}"],
   "libraryFiles": []
 }
